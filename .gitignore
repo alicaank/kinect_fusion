@@ -1,0 +1,28 @@
+# Build directories
+build/
+cmake-build-*/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*~
+
+# Build artifacts
+*.o
+*.d
+*.so
+*.a
+
+# Output files
+*.off
+*.ply
+*.png
+out/
+
+# Dataset (download separately)
+Data/
+
+# OS
+.DS_Store
+Thumbs.db

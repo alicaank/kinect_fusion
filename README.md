@@ -2,6 +2,10 @@
 
 A real-time 3D reconstruction system implementing the [KinectFusion](https://www.microsoft.com/en-us/research/wp-content/uploads/2016/02/ismar2011.pdf) algorithm (Newcombe et al., ISMAR 2011) with CUDA acceleration and a live Dear ImGui visualization dashboard.
 
+## Demo
+
+https://github.com/user-attachments/assets/REPLACE_AFTER_UPLOAD
+
 
 ## Algorithm Overview
 
@@ -185,6 +189,10 @@ python evaluate_ate.py groundtruth.txt mesh_estimated_trajectory.txt --plot ate.
 ## Acknowledgements
 
 This project was inspired by and builds upon ideas from [KinectFusionLib](https://github.com/chrdiller/KinectFusionLib) by Christian Diller. We thank the authors for making their implementation publicly available as a reference for the community.
+
+## Course Context
+
+This project was developed as part of the **3D Scanning & Motion Capture** course at the Technical University of Munich (TUM).
 
 ## License
 

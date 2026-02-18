@@ -3,8 +3,8 @@
 A real-time 3D reconstruction system implementing the [KinectFusion](https://www.microsoft.com/en-us/research/wp-content/uploads/2016/02/ismar2011.pdf) algorithm (Newcombe et al., ISMAR 2011) with CUDA acceleration and a live Dear ImGui visualization dashboard.
 
 ## Demo
+https://github.com/user-attachments/assets/2ec88d2c-6aea-49d2-b6e9-28b6689d94f8
 
-https://github.com/user-attachments/assets/REPLACE_AFTER_UPLOAD
 
 
 ## Algorithm Overview

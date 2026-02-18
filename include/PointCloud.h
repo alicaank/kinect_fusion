@@ -12,7 +12,6 @@ class PointCloud {
         const unsigned nVertices = vertices.size();
         const unsigned nTriangles = triangles.size();
 
-        // Copy vertices.
         m_points.reserve(nVertices);
         for (const auto& vertex : vertices) {
             m_points.push_back(Vector3f{
@@ -40,32 +39,26 @@ class PointCloud {
                const Matrix4f& depthExtrinsics, const unsigned width,
                const unsigned height, unsigned downsampleFactor = 1,
                float maxDistance = 0.1f) {
-        // Get depth intrinsics.
         float fovX = depthIntrinsics(0, 0);
         float fovY = depthIntrinsics(1, 1);
         float cX = depthIntrinsics(0, 2);
         float cY = depthIntrinsics(1, 2);
         const float maxDistanceHalved = maxDistance / 2.f;
 
-        // Compute inverse depth extrinsics.
         Matrix4f depthExtrinsicsInv = depthExtrinsics.inverse();
         Matrix3f rotationInv = depthExtrinsicsInv.block(0, 0, 3, 3);
         Vector3f translationInv = depthExtrinsicsInv.block(0, 3, 3, 1);
 
-        // Back-project the pixel depths into the camera space.
         std::vector<Vector3f> pointsTmp(width * height);
 
-        // For every pixel row.
 #pragma omp parallel for
         for (int v = 0; v < height; ++v) {
-            // For every pixel in a row.
             for (int u = 0; u < width; ++u) {
-                unsigned int idx = v * width + u;  // linearized index
+                unsigned int idx = v * width + u; 
                 float depth = depthMap[idx];
                 if (depth == MINF) {
                     pointsTmp[idx] = Vector3f(MINF, MINF, MINF);
                 } else {
-                    // Back-projection to camera space.
                     pointsTmp[idx] =
                         rotationInv * Vector3f((u - cX) / fovX * depth,
                                                (v - cY) / fovY * depth, depth) +
@@ -73,15 +66,12 @@ class PointCloud {
                 }
             }
         }
-
-        // We need to compute derivatives and then the normalized normal vector
-        // (for valid pixels).
         std::vector<Vector3f> normalsTmp(width * height);
 
 #pragma omp parallel for
         for (int v = 1; v < height - 1; ++v) {
             for (int u = 1; u < width - 1; ++u) {
-                unsigned int idx = v * width + u;  // linearized index
+                unsigned int idx = v * width + u; 
 
                 const float du = 0.5f * (depthMap[idx + 1] - depthMap[idx - 1]);
                 const float dv =
@@ -93,7 +83,6 @@ class PointCloud {
                     continue;
                 }
 
-                // Compute the normals using central differences.
                 const Vector3f hVec =
                     0.5f * (pointsTmp[idx + 1] - pointsTmp[idx - 1]);
                 const Vector3f vVec =
@@ -105,7 +94,6 @@ class PointCloud {
             }
         }
 
-        // We set invalid normals for border regions.
         for (int u = 0; u < width; ++u) {
             normalsTmp[u] = Vector3f(MINF, MINF, MINF);
             normalsTmp[u + (height - 1) * width] = Vector3f(MINF, MINF, MINF);
@@ -115,7 +103,6 @@ class PointCloud {
             normalsTmp[(width - 1) + v * width] = Vector3f(MINF, MINF, MINF);
         }
 
-        // We filter out measurements where either point or normal is invalid.
         const unsigned nPoints = pointsTmp.size();
         m_points.reserve(std::floor(float(nPoints) / downsampleFactor));
         m_normals.reserve(std::floor(float(nPoints) / downsampleFactor));
@@ -182,13 +169,6 @@ class PointCloud {
 
             delete[] ps;
         }
-
-        // std::ofstream file("pointcloud.off");
-        // file << "OFF" << std::endl;
-        // file << m_points.size() << " 0 0" << std::endl;
-        // for(unsigned int i=0; i<m_points.size(); ++i)
-        //	file << m_points[i].x() << " " << m_points[i].y() << " " <<
-        // m_points[i].z() << std::endl; file.close();
 
         return true;
     }

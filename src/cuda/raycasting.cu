@@ -22,7 +22,6 @@ __device__
 float interpolateTSDF(const short2* __restrict__ volume,
                       float3 world_pos, int3 volume_size,
                       float voxel_scale, float3 volume_offset) {
-    // Convert world position to continuous voxel coordinates
     float3 voxel_pos = make_float3(
         (world_pos.x - volume_offset.x) / voxel_scale - 0.5f,
         (world_pos.y - volume_offset.y) / voxel_scale - 0.5f,
@@ -36,7 +35,6 @@ float interpolateTSDF(const short2* __restrict__ volume,
     int y1 = y0 + 1;
     int z1 = z0 + 1;
 
-    // Bounds check — if any neighbor is OOB, return nearest
     if (x0 < 0 || y0 < 0 || z0 < 0 ||
         x1 >= volume_size.x || y1 >= volume_size.y || z1 >= volume_size.z) {
         int cx = max(0, min(volume_size.x - 1, __float2int_rn(voxel_pos.x)));
@@ -49,7 +47,6 @@ float interpolateTSDF(const short2* __restrict__ volume,
     float fy = voxel_pos.y - y0;
     float fz = voxel_pos.z - z0;
 
-    // Read 8 corners
     float c000 = readTSDF(volume, x0, y0, z0, volume_size).x;
     float c100 = readTSDF(volume, x1, y0, z0, volume_size).x;
     float c010 = readTSDF(volume, x0, y1, z0, volume_size).x;
@@ -70,7 +67,6 @@ float interpolateTSDF(const short2* __restrict__ volume,
     return c0 * (1.0f - fz) + c1 * fz;
 }
 
-// AABB intersection test
 __device__
 bool intersectAABB(float3 origin, float3 dir,
                    float3 box_min, float3 box_max,
@@ -160,11 +156,9 @@ void raycastKernel(const short2* __restrict__ tsdf_volume,
     if (!intersectAABB(origin, world_dir, box_min, box_max, tmin, tmax))
         return;
 
-    // Step size: half truncation or 1 voxel, whichever is smaller
-    // Ensures sub-voxel precision for zero-crossing detection
+
     const float step_size = fminf(truncation_dist * 0.5f, voxel_scale);
 
-    // Start slightly inside the volume
     float ray_length = fmaxf(tmin, 0.0f) + voxel_scale;
     if (ray_length >= tmax) return;
 
@@ -178,17 +172,13 @@ void raycastKernel(const short2* __restrict__ tsdf_volume,
         tsdf_val = interpolateTSDF(tsdf_volume, next_pos,
                                    volume_size, voxel_scale, volume_offset);
 
-        // Back-to-front crossing: hit back of surface, stop
         if (prev_tsdf < 0.0f && tsdf_val > 0.0f)
             break;
 
-        // Front-to-back zero crossing: found surface!
         if (prev_tsdf > 0.0f && tsdf_val <= 0.0f) {
-            // Interpolate exact crossing position
             float t_star = ray_length + step_size * prev_tsdf / (prev_tsdf - tsdf_val);
             float3 world_point = origin + t_star * world_dir;
 
-            // Compute normal from TSDF gradient (central differences)
             float delta = voxel_scale;
             float3 dx_pos = make_float3(world_point.x + delta, world_point.y, world_point.z);
             float3 dx_neg = make_float3(world_point.x - delta, world_point.y, world_point.z);
@@ -223,7 +213,6 @@ void raycastTSDF(GpuModel& model,
                  const GpuMat4& camera_to_world,
                  const CameraParameters& cam,
                  float truncation_dist) {
-    // Level 0: full-resolution raycast
     CameraParameters cam0 = cam.level(0);
     dim3 block(BLOCK_SIZE_X, BLOCK_SIZE_Y);
     dim3 grid0((cam0.width + block.x - 1) / block.x,
@@ -240,7 +229,6 @@ void raycastTSDF(GpuModel& model,
     );
     CUDA_CHECK(cudaGetLastError());
 
-    // Build pyramid by subsampling vertex and normal maps
     for (int l = 1; l < NUM_LEVELS; l++) {
         CameraParameters cam_prev = cam.level(l - 1);
         CameraParameters cam_l = cam.level(l);

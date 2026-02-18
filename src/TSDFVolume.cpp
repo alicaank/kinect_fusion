@@ -103,7 +103,7 @@ const TSDFVolume::Voxel& TSDFVolume::getVoxel(int x, int y, int z) const {
 
 float TSDFVolume::getVoxelDistanceValue(int x, int y, int z) const {
     if (x < 0 || x >= width || y < 0 || y >= height || z < 0 || z >= depth) {
-        return 1.0f;  // Free space (normalized TSDF)
+        return 1.0f; 
     }
     return voxels[toLinearIndex(x, y, z)].distance;
 }
@@ -121,7 +121,6 @@ Vector3i TSDFVolume::getVoxelCoordinatesForWorldCoordinates(
 }
 
 float TSDFVolume::getInterpolatedTSDF(const Eigen::Vector3f& worldPos) const {
-    // Convert world position to continuous voxel coordinates
     Eigen::Vector3f voxelPos = (worldPos - offset) / voxelSize - Eigen::Vector3f(0.5f, 0.5f, 0.5f);
 
     int x0 = static_cast<int>(std::floor(voxelPos.x()));
@@ -131,7 +130,6 @@ float TSDFVolume::getInterpolatedTSDF(const Eigen::Vector3f& worldPos) const {
     int y1 = y0 + 1;
     int z1 = z0 + 1;
 
-    // If any neighbor is out of bounds, fall back to nearest
     if (x0 < 0 || y0 < 0 || z0 < 0 || x1 >= width || y1 >= height || z1 >= depth) {
         int cx = std::max(0, std::min(width - 1, static_cast<int>(std::round(voxelPos.x()))));
         int cy = std::max(0, std::min(height - 1, static_cast<int>(std::round(voxelPos.y()))));
@@ -168,7 +166,6 @@ void TSDFVolume::integrate(const float* depthMap, int imageWidth, int imageHeigh
                            const Eigen::Matrix3f& intrinsics, const Eigen::Matrix4f& cameraPose) {
     auto start = std::chrono::high_resolution_clock::now();
 
-    // Camera pose is camera-to-world. We need world-to-camera.
     const Eigen::Matrix4f worldToCamera = cameraPose.inverse();
     const Eigen::Matrix3f rotation_wc = worldToCamera.block<3, 3>(0, 0);
     const Eigen::Vector3f translation_wc = worldToCamera.block<3, 1>(0, 3);
@@ -184,17 +181,13 @@ void TSDFVolume::integrate(const float* depthMap, int imageWidth, int imageHeigh
     for (int vz = 0; vz < depth; vz++) {
         for (int vy = 0; vy < height; vy++) {
             for (int vx = 0; vx < width; vx++) {
-                // Voxel center in world coordinates
                 Eigen::Vector3f voxelWorld =
                     offset + Eigen::Vector3f(vx + 0.5f, vy + 0.5f, vz + 0.5f) * voxelSize;
 
-                // Transform voxel to camera coordinates
                 Eigen::Vector3f voxelCam = rotation_wc * voxelWorld + translation_wc;
 
-                // Voxel must be in front of the camera
                 if (voxelCam.z() <= 0.0f) continue;
 
-                // Project voxel into image plane
                 float u = fx * (voxelCam.x() / voxelCam.z()) + cx;
                 float v = fy * (voxelCam.y() / voxelCam.z()) + cy;
 
@@ -243,7 +236,6 @@ void TSDFVolume::downloadFromGpu(const void* d_tsdf_short2) {
     cudaMemcpy(gpu_data.data(), d_tsdf_short2, total * sizeof(short2),
                cudaMemcpyDeviceToHost);
 
-    // Convert short2 to Voxel format
     #pragma omp parallel for
     for (size_t i = 0; i < total; i++) {
         voxels[i].distance = static_cast<float>(gpu_data[i].x) / 32767.0f;
@@ -258,7 +250,6 @@ void TSDFVolume::storeAsOff(const std::string& filenameBaseOut,
     std::cout << "Storing TSDFVolume as OFF at: " << ss.str() << "..."
               << std::endl;
 
-    // convert our TSDF to Volume
     Vector3d volMin(offset.x(), offset.y(), offset.z());
     Vector3d volMax(offset.x() + width * voxelSize,
                     offset.y() + height * voxelSize,
@@ -275,20 +266,17 @@ void TSDFVolume::storeAsOff(const std::string& filenameBaseOut,
         }
     }
 
-    // extract the zero iso-surface using marching cubes
 
     std::vector<SimpleMesh> meshes(
-        omp_get_max_threads());  // Vector of meshes, one per thread
+        omp_get_max_threads()); 
 
-    // Count duration of marching cubes
     auto start = std::chrono::high_resolution_clock::now();
 
 #pragma omp parallel for collapse(2) schedule(dynamic)
     for (unsigned int x = 0; x < vol.getDimX() - 1; x++) {
         for (unsigned int y = 0; y < vol.getDimY() - 1; y++) {
             for (unsigned int z = 0; z < vol.getDimZ() - 1; z++) {
-                // Skip cells where any corner is unobserved (weight == 0)
-                // This prevents ghost surfaces at truncation band boundaries
+                
                 bool allObserved = true;
                 for (int dx = 0; dx <= 1 && allObserved; dx++) {
                     for (int dy = 0; dy <= 1 && allObserved; dy++) {
@@ -301,15 +289,14 @@ void TSDFVolume::storeAsOff(const std::string& filenameBaseOut,
                 if (!allObserved) continue;
 
                 int thread_id =
-                    omp_get_thread_num();  // Get the current thread's ID
+                    omp_get_thread_num();  
                 ProcessVolumeCell(&vol, x, y, z, 0.00f,
-                                  &meshes[thread_id]);  // Use thread-local mesh
+                                  &meshes[thread_id]);  
             }
         }
     }
     printf("\n");
 
-    // Combine all the meshes into one
     SimpleMesh finalMesh;
     for (const auto& mesh : meshes) {
         finalMesh =
@@ -325,7 +312,6 @@ void TSDFVolume::storeAsOff(const std::string& filenameBaseOut,
     auto it_per_sec = vol.getDimX() / elapsed.count();
     std::cout << "That's " << it_per_sec << " it/s" << std::endl;
 
-    // write mesh to file
     if (!finalMesh.writeMesh(ss.str())) {
         std::cout << "ERROR: unable to write output file!" << std::endl;
     }

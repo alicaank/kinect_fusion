@@ -45,11 +45,9 @@ static GLuint g_line_vao = 0, g_line_vbo = 0;
 static GLuint g_shader_pc = 0, g_shader_line = 0;
 static int    g_num_pc_points = 0;
 
-// Turbo-like colormap LUT (256 entries)
 static uint8_t g_turbo_lut[256][3];
 
 static void buildTurboLUT() {
-    // Simplified turbo-like colormap
     for (int i = 0; i < 256; i++) {
         float t = i / 255.0f;
         float r, g, b;
@@ -568,7 +566,6 @@ void renderTrajectoryPanel(const std::vector<Eigen::Matrix4f>& poses,
         draw->AddCircle(cp, 8.0f, IM_COL32(100, 160, 255, 128), 0, 2.0f);
     }
 
-    // Labels
     char buf[32];
     snprintf(buf, sizeof(buf), "Frame %d/%d", current_frame, n);
     draw->AddText(ImVec2(p.x + 8, p.y + size - 10), IM_COL32(180, 180, 200, 255), buf);

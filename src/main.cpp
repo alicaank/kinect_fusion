@@ -13,7 +13,6 @@
 #include "cxxopts.hpp"
 #include "gui.h"
 
-// Forward declarations of CUDA host wrappers (defined in .cu files)
 namespace kf {
     void surfaceMeasurement(GpuFrame& frame, const float* d_raw_depth,
                             const CameraParameters& cam);
@@ -79,7 +78,6 @@ int run(const std::string& datasetPath, const std::string& filenameBaseOut,
         }
     }
 
-    // CPU buffers for visualization (download from GPU each frame)
     std::vector<float> h_model_vertices;
     std::vector<float> h_model_normals;
     if (enableGui) {
@@ -160,7 +158,6 @@ int run(const std::string& datasetPath, const std::string& filenameBaseOut,
 
         if (enableGui) gui::beginFrame();
 
-        // Check if we should process a new frame
         bool should_process = !processing_done && !guiParams.paused;
         if (guiParams.step_once) {
             should_process = true;
@@ -173,12 +170,10 @@ int run(const std::string& datasetPath, const std::string& filenameBaseOut,
             bool stop_reached = !(sensor.processNextFrame() &&
                                   frameIdx < (int)stopAfterFrame);
 
-            // Export mesh only at the very end (no periodic stalls)
             if (stop_reached) {
                 tsdfVolume.downloadFromGpu(gpu_volume.tsdf);
                 tsdfVolume.storeAsOff(filenameBaseOut, frameIdx);
 
-                // Save estimated trajectory in TUM format for ATE evaluation
                 std::string trajFile = filenameBaseOut + "estimated_trajectory.txt";
                 std::ofstream ofs(trajFile);
                 ofs << std::fixed << std::setprecision(6);
@@ -200,12 +195,10 @@ int run(const std::string& datasetPath, const std::string& filenameBaseOut,
             } else {
                 std::cout << "\n=== Frame " << frameIdx << " ===" << std::endl;
 
-                // Upload raw depth
                 CUDA_CHECK(cudaMemcpy(d_raw_depth, sensor.getDepth(),
                                       imageWidth * imageHeight * sizeof(float),
                                       cudaMemcpyHostToDevice));
 
-                // Use CUDA events for timing (non-blocking, no pipeline stalls)
                 cudaEventRecord(ev_start);
 
                 // Step 1: Surface measurement
@@ -274,7 +267,6 @@ int run(const std::string& datasetPath, const std::string& filenameBaseOut,
             }
         }
 
-        // Handle export request from GUI
         if (guiParams.request_export) {
             guiParams.request_export = false;
             tsdfVolume.downloadFromGpu(gpu_volume.tsdf);
@@ -322,9 +314,6 @@ int run(const std::string& datasetPath, const std::string& filenameBaseOut,
             gui::renderControlsPanel(guiParams, guiStats);
 
             gui::endFrame();
-
-            // Keyboard shortcuts (check after endFrame to avoid double events)
-            // Space = pause, N = step, E = export
         }
     }
 

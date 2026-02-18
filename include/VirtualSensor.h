@@ -11,8 +11,7 @@
 #include "FreeImageHelper.h"
 typedef unsigned char BYTE;
 
-// reads sensor files according to
-// https://vision.in.tum.de/data/datasets/rgbd-dataset/file_formats
+
 class VirtualSensor {
    public:
     VirtualSensor() : m_currentIdx(-1), m_increment(1) {}
@@ -25,7 +24,6 @@ class VirtualSensor {
     bool init(const std::string& datasetDir) {
         m_baseDir = datasetDir;
 
-        // Read filename lists
         if (!readFileList(datasetDir + "depth.txt", m_filenameDepthImages,
                           m_depthImagesTimeStamps))
             return false;
@@ -33,7 +31,6 @@ class VirtualSensor {
                           m_colorImagesTimeStamps))
             return false;
 
-        // Read tracking
         if (!readTrajectoryFile(datasetDir + "groundtruth.txt", m_trajectory,
                                 m_trajectoryTimeStamps))
             return false;
@@ -41,13 +38,11 @@ class VirtualSensor {
         if (m_filenameDepthImages.size() != m_filenameColorImages.size())
             return false;
 
-        // Image resolutions
         m_colorImageWidth = 640;
         m_colorImageHeight = 480;
         m_depthImageWidth = 640;
         m_depthImageHeight = 480;
 
-        // Intrinsics
         m_colorIntrinsics << 525.0f, 0.0f, 319.5f, 0.0f, 525.0f, 239.5f, 0.0f,
             0.0f, 1.0f;
 
@@ -88,8 +83,7 @@ class VirtualSensor {
                                    m_filenameColorImages[m_currentIdx]);
         memcpy(m_colorFrame, rgbImage.data, 4 * 640 * 480);
 
-        // Depth images are scaled by 5000 (TUM RGB-D format)
-        // See: https://vision.in.tum.de/data/datasets/rgbd-dataset/file_formats
+      
         FreeImageU16F dImage;
         dImage.LoadImageFromFile(m_baseDir +
                                  m_filenameDepthImages[m_currentIdx]);
@@ -102,7 +96,6 @@ class VirtualSensor {
                 m_depthFrame[i] = dImage.data[i] * 1.0f / 5000.0f;
         }
 
-        // Find nearest ground truth pose by timestamp
         double timestamp = m_depthImagesTimeStamps[m_currentIdx];
         double min = std::numeric_limits<double>::max();
         int idx = 0;
@@ -120,20 +113,16 @@ class VirtualSensor {
 
     unsigned int getCurrentFrameCnt() { return (unsigned int)m_currentIdx; }
 
-    // get current depth frame timestamp
     double getCurrentTimestamp() {
         if (m_currentIdx >= 0 && m_currentIdx < (int)m_depthImagesTimeStamps.size())
             return m_depthImagesTimeStamps[m_currentIdx];
         return 0.0;
     }
 
-    // get current color data
     BYTE* getColorRGBX() { return m_colorFrame; }
 
-    // get current depth data
     float* getDepth() { return m_depthFrame; }
 
-    // color camera info
     Eigen::Matrix3f getColorIntrinsics() { return m_colorIntrinsics; }
 
     Eigen::Matrix4f getColorExtrinsics() { return m_colorExtrinsics; }
@@ -142,7 +131,6 @@ class VirtualSensor {
 
     unsigned int getColorImageHeight() { return m_colorImageHeight; }
 
-    // depth (ir) camera info
     Eigen::Matrix3f getDepthIntrinsics() { return m_depthIntrinsics; }
 
     Eigen::Matrix4f getDepthExtrinsics() { return m_depthExtrinsics; }
@@ -151,7 +139,6 @@ class VirtualSensor {
 
     unsigned int getDepthImageHeight() { return m_depthImageHeight; }
 
-    // get current trajectory transformation
     Eigen::Matrix4f getTrajectory() { return m_currentTrajectory; }
 
    private:
@@ -216,38 +203,30 @@ class VirtualSensor {
 
     EIGEN_MAKE_ALIGNED_OPERATOR_NEW
 
-    // current frame index
     int m_currentIdx;
 
     int m_increment;
 
-    // frame data
     float* m_depthFrame;
     BYTE* m_colorFrame;
     Eigen::Matrix4f m_currentTrajectory;
 
-    // color camera info
     Eigen::Matrix3f m_colorIntrinsics;
     Eigen::Matrix4f m_colorExtrinsics;
     unsigned int m_colorImageWidth;
     unsigned int m_colorImageHeight;
 
-    // depth (ir) camera info
     Eigen::Matrix3f m_depthIntrinsics;
     Eigen::Matrix4f m_depthExtrinsics;
     unsigned int m_depthImageWidth;
     unsigned int m_depthImageHeight;
 
-    // base dir
     std::string m_baseDir;
-    // filenamelist depth
     std::vector<std::string> m_filenameDepthImages;
     std::vector<double> m_depthImagesTimeStamps;
-    // filenamelist color
     std::vector<std::string> m_filenameColorImages;
     std::vector<double> m_colorImagesTimeStamps;
 
-    // trajectory
     std::vector<Eigen::Matrix4f> m_trajectory;
     std::vector<double> m_trajectoryTimeStamps;
 };

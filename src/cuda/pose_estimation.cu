@@ -12,7 +12,7 @@ namespace kf {
 //   row = [s×n, n, n·(d-s)]
 // which contributes to the 6×6 normal equation A^T A x = A^T b.
 //
-// We reduce each row into 27 values: the upper triangle of the 6×7 matrix
+//  Reduce each row into 27 values: the upper triangle of the 6×7 matrix
 //   [A^T A | A^T b]
 // stored as 21 + 6 = 27 floats, plus 1 count = 28 total per block.
 // ============================================================================
@@ -47,7 +47,7 @@ void estimateKernel(const float3* __restrict__ frame_vertex_map,   // current fr
                     int frame_width, int frame_height,
                     int model_width, int model_height,
                     GpuMat4 current_pose,          // current camera-to-world estimate (iteratively updated)
-                    GpuMat4 raycast_pose_inv,      // FIXED world-to-camera from previous frame (for projection)
+                    GpuMat4 raycast_pose_inv,      // world-to-camera from previous frame (for projection)
                     float fx_model, float fy_model,
                     float cx_model, float cy_model,
                     float distance_threshold,
@@ -61,7 +61,6 @@ void estimateKernel(const float3* __restrict__ frame_vertex_map,   // current fr
     const int x = blockIdx.x * blockDim.x + threadIdx.x;
     const int y = blockIdx.y * blockDim.y + threadIdx.y;
 
-    // Initialize local accumulator
     float local_row[7];
     bool valid = false;
 
@@ -71,11 +70,9 @@ void estimateKernel(const float3* __restrict__ frame_vertex_map,   // current fr
         float3 n_frame = frame_normal_map[idx];
 
         if (isValid(v_frame) && isValid(n_frame)) {
-            // Transform source vertex and normal to world space
             float3 v_world = transformPoint(current_pose, v_frame);
             float3 n_world = rotateVector(current_pose, n_frame);
 
-            // Project v_world into the model's camera (the PREVIOUS frame's camera)
             float3 v_cam = transformPoint(raycast_pose_inv, v_world);
             
             if (v_cam.z > 0.0f) {
@@ -90,15 +87,12 @@ void estimateKernel(const float3* __restrict__ frame_vertex_map,   // current fr
                     float3 n_model = model_normal_map[model_idx];
 
                     if (isValid(v_model) && isValid(n_model)) {
-                        // Distance check
                         float3 diff = v_world - v_model;
                         float dist = norm(diff);
 
-                        // Normal compatibility check
                         float cos_angle = dot(n_world, n_model);
 
                         if (dist < distance_threshold && cos_angle > angle_threshold) {
-                            // Build linear system row
                             buildLinearSystem(v_world, n_world, v_model, n_model, local_row);
                             valid = true;
                         }
@@ -108,7 +102,6 @@ void estimateKernel(const float3* __restrict__ frame_vertex_map,   // current fr
         }
     }
 
-    // Warp-level reduction first, then block-level
     const int warp_id = tid / 32;
     const int lane_id = tid % 32;
     const int num_warps = (blockDim.x * blockDim.y + 31) / 32;
@@ -123,29 +116,25 @@ void estimateKernel(const float3* __restrict__ frame_vertex_map,   // current fr
     for (int i = 0; i < REDUCTION_SIZE; i++) vals[i] = 0.0f;
 
     if (valid) {
-        // Fill upper triangle of A^T A
         int k = 0;
         for (int i = 0; i < 6; i++) {
             for (int j = i; j < 6; j++) {
                 vals[k++] = local_row[i] * local_row[j];
             }
         }
-        // Fill A^T b
         for (int i = 0; i < 6; i++) {
             vals[21 + i] = local_row[i] * local_row[6];
         }
-        vals[27] = 1.0f;  // count
-        vals[28] = local_row[6] * local_row[6];  // squared residual
+        vals[27] = 1.0f;  
+        vals[28] = local_row[6] * local_row[6];  
     }
 
-    // Warp-level reduction using shuffle
     for (int offset = 16; offset > 0; offset >>= 1) {
         for (int i = 0; i < REDUCTION_SIZE; i++) {
             vals[i] += __shfl_down_sync(0xFFFFFFFF, vals[i], offset);
         }
     }
 
-    // Lane 0 of each warp writes to shared memory
     if (lane_id == 0) {
         for (int i = 0; i < REDUCTION_SIZE; i++) {
             shared_data[warp_id * REDUCTION_SIZE + i] = vals[i];
@@ -153,7 +142,6 @@ void estimateKernel(const float3* __restrict__ frame_vertex_map,   // current fr
     }
     __syncthreads();
 
-    // First warp reduces across warps
     if (warp_id == 0 && lane_id < num_warps) {
         for (int i = 0; i < REDUCTION_SIZE; i++) {
             vals[i] = shared_data[lane_id * REDUCTION_SIZE + i];
@@ -169,7 +157,6 @@ void estimateKernel(const float3* __restrict__ frame_vertex_map,   // current fr
             }
         }
 
-        // Lane 0 atomically adds to global sum
         if (lane_id == 0) {
             for (int i = 0; i < REDUCTION_SIZE; i++) {
                 atomicAdd(&global_sum[i], vals[i]);
@@ -219,7 +206,6 @@ void estimateStep(const float3* d_frame_vertices,
     CUDA_CHECK(cudaGetLastError());
     CUDA_CHECK(cudaDeviceSynchronize());
 
-    // Copy result back to host
     CUDA_CHECK(cudaMemcpy(h_result, d_global_sum,
                           REDUCTION_SIZE * sizeof(float),
                           cudaMemcpyDeviceToHost));

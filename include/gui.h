@@ -1,8 +1,5 @@
 #pragma once
 
-// Pure C++ header — no CUDA includes.
-// Must be includable from CUDA-compiled main.cpp.
-
 #include <string>
 #include <vector>
 #include <cstdint>
@@ -11,9 +8,7 @@
 
 namespace gui {
 
-// ============================================================================
-// OpenGL texture wrapper
-// ============================================================================
+
 struct Texture {
     unsigned int id = 0;
     int width = 0, height = 0;
@@ -25,9 +20,7 @@ struct Texture {
     void destroy();
 };
 
-// ============================================================================
-// Runtime-adjustable parameters (read by main loop)
-// ============================================================================
+
 struct GuiParams {
     float truncation = 0.04f;
     bool paused = false;
@@ -37,9 +30,6 @@ struct GuiParams {
     bool show_demo = false;
 };
 
-// ============================================================================
-// Per-frame statistics (written by main loop)
-// ============================================================================
 struct FrameStats {
     int frame_idx = 0;
     int total_frames = 0;
@@ -52,9 +42,7 @@ struct FrameStats {
     Eigen::Matrix4f current_pose = Eigen::Matrix4f::Identity();
 };
 
-// ============================================================================
-// Initialization / main loop / shutdown
-// ============================================================================
+
 bool init(int width = 1600, int height = 900, const char* title = "KinectFusion");
 bool shouldContinue();
 void beginFrame();

@@ -5,17 +5,14 @@
 #include <cstdlib>
 #include <vector>
 
-// ============================================================================
-// CUDA error checking
-// ============================================================================
-#define CUDA_CHECK(call)                                                    \
-    do {                                                                    \
-        cudaError_t err = (call);                                           \
-        if (err != cudaSuccess) {                                           \
+#define CUDA_CHECK(call) \
+    do { \
+        cudaError_t err = (call); \
+        if (err != cudaSuccess) { \
             fprintf(stderr, "CUDA error at %s:%d: %s\n", __FILE__, __LINE__, \
-                    cudaGetErrorString(err));                                \
-            exit(EXIT_FAILURE);                                             \
-        }                                                                   \
+                    cudaGetErrorString(err)); \
+            exit(EXIT_FAILURE); \
+        } \
     } while (0)
 
 // ============================================================================
@@ -23,7 +20,7 @@
 // ============================================================================
 namespace kf {
 
-// TSDF truncation distance (meters) — will be set at runtime
+// TSDF truncation distance (meters)
 constexpr float DEFAULT_TRUNCATION = 0.04f;
 constexpr float MAX_WEIGHT = 128.0f;
 
@@ -163,10 +160,10 @@ struct GpuVolume {
 };
 
 // ============================================================================
-// Pose (4x4 matrix stored as float array) — device-compatible
+// Pose (4x4 matrix stored as float array) 
 // ============================================================================
 struct GpuMat4 {
-    float data[16];  // Column-major (to match Eigen defaults)
+    float data[16];  
 
     __host__ __device__
     float& operator()(int row, int col) { return data[col * 4 + row]; }
@@ -174,10 +171,8 @@ struct GpuMat4 {
     float operator()(int row, int col) const { return data[col * 4 + row]; }
 };
 
-// Helper: convert Eigen Matrix4f to GpuMat4
 inline GpuMat4 eigenToGpuMat4(const float* eigenData) {
     GpuMat4 m;
-    // Eigen stores column-major by default
     for (int i = 0; i < 16; i++) m.data[i] = eigenData[i];
     return m;
 }
@@ -242,7 +237,6 @@ float3 operator-(float3 v) {
     return make_float3(-v.x, -v.y, -v.z);
 }
 
-// Transform a 3D point by a 4x4 matrix (rotation + translation)
 __device__ __forceinline__
 float3 transformPoint(const GpuMat4& m, float3 p) {
     return make_float3(
@@ -252,7 +246,6 @@ float3 transformPoint(const GpuMat4& m, float3 p) {
     );
 }
 
-// Rotate a 3D vector by the 3x3 part of a 4x4 matrix
 __device__ __forceinline__
 float3 rotateVector(const GpuMat4& m, float3 v) {
     return make_float3(
@@ -262,7 +255,6 @@ float3 rotateVector(const GpuMat4& m, float3 v) {
     );
 }
 
-// NaN marker for invalid float3
 __device__ __forceinline__
 bool isValid(float3 v) {
     return !isnan(v.x) && !isnan(v.y) && !isnan(v.z);

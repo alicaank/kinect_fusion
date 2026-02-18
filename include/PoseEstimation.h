@@ -8,7 +8,6 @@
 
 namespace kf {
 
-// Forward declarations of CUDA functions
 void estimateStep(const float3* d_frame_vertices,
                   const float3* d_frame_normals,
                   const float3* d_model_vertices,
@@ -65,12 +64,10 @@ inline bool estimatePose(const GpuFrame& frame,
     bool updated_pose = false;
     int max_correspondence_count = 0;
 
-    // FIXED projection pose: the model was raycast from this pose (previous frame's)
-    // Use this for projective data association so correspondences change as pose updates
+   
     Eigen::Matrix4f raycast_pose_inv = pose.inverse();
     GpuMat4 gpu_raycast_pose_inv = toGpuMat4(raycast_pose_inv);
 
-    // Iterate from coarsest to finest
     for (int level = NUM_LEVELS - 1; level >= 0; level--) {
         CameraParameters cam_l = cam.level(level);
         int iterations = ICP_ITERATIONS[level];
@@ -78,7 +75,6 @@ inline bool estimatePose(const GpuFrame& frame,
         for (int iter = 0; iter < iterations; iter++) {
             GpuMat4 gpu_pose = toGpuMat4(pose);
 
-            // Run CUDA kernel to build the linear system
             float h_result[29];  // 21 (A^TA) + 6 (A^Tb) + 1 (count) + 1 (error)
             estimateStep(
                 frame.vertex_map[level], frame.normal_map[level],
@@ -121,7 +117,6 @@ inline bool estimatePose(const GpuFrame& frame,
             // Solve A^T A x = A^T b
             Eigen::Matrix<float, 6, 1> x = ATA.ldlt().solve(ATb);
 
-            // Check for NaN
             if (!x.allFinite()) {
                 std::cout << "  ICP level " << level << " iter " << iter
                           << ": NaN in solution, skipping" << std::endl;

@@ -3,7 +3,6 @@
 #include <cstring>
 #include <iostream>
 
-// #pragma comment(lib, "FreeImage.lib")
 
 FreeImage::FreeImage() : w(0), h(0), nChannels(0), data(nullptr) {}
 
@@ -76,32 +75,25 @@ bool FreeImage::LoadImageFromFile(const std::string& filename,
     FreeImage_Initialise();
     if (data != nullptr) delete[] data;
 
-    // image format
     FREE_IMAGE_FORMAT fif = FIF_UNKNOWN;
-    // pointer to the image, once loaded
     FIBITMAP* dib(0);
 
-    // check the file signature and deduce its format
     fif = FreeImage_GetFileType(filename.c_str(), 0);
     if (fif == FIF_UNKNOWN)
         fif = FreeImage_GetFIFFromFilename(filename.c_str());
     if (fif == FIF_UNKNOWN) return false;
 
-    // check that the plugin has reading capabilities and load the file
     if (FreeImage_FIFSupportsReading(fif))
         dib = FreeImage_Load(fif, filename.c_str());
     if (!dib) return false;
 
-    // Convert to RGBA float images
     FIBITMAP* hOldImage = dib;
-    dib = FreeImage_ConvertToRGBAF(hOldImage);  // ==> 4 channels
+    dib = FreeImage_ConvertToRGBAF(hOldImage);  
     FreeImage_Unload(hOldImage);
 
-    // get the image width and height
     w = FreeImage_GetWidth(dib);
     h = FreeImage_GetHeight(dib);
 
-    // rescale to fit width and height
     if (width != 0 && height != 0) {
         FIBITMAP* hOldImage = dib;
         dib = FreeImage_Rescale(hOldImage, width, height, FILTER_CATMULLROM);
@@ -110,26 +102,20 @@ bool FreeImage::LoadImageFromFile(const std::string& filename,
         h = height;
     }
 
-    // retrieve the image data
     BYTE* bits = FreeImage_GetBits(dib);
 
-    // if this somehow one of these failed (they shouldn't), return failure
     if ((bits == 0) || (w == 0) || (h == 0)) return false;
 
     nChannels = 4;
 
-    // copy image data
     data = new float[nChannels * w * h];
 
-    // flip
     for (int y = 0; y < (int)h; ++y) {
         memcpy(&(data[y * nChannels * w]),
                &bits[sizeof(float) * (h - 1 - y) * nChannels * w],
                sizeof(float) * nChannels * w);
     }
-    // memcpy(data, bits, sizeof(float) * nChannels * w * h);
 
-    // Free FreeImage's copy of the data
     FreeImage_Unload(dib);
 
     return true;
@@ -144,8 +130,6 @@ bool FreeImage::SaveImageToFile(const std::string& filename, bool flipY) {
             unsigned char col[3] = {0, 0, 0};
 
             for (unsigned int c = 0; c < nChannels && c < 3; ++c) {
-                // col[c] = std::min(std::max(0, (int)(255.0f*data[nChannels *
-                // (w*j + i) + c])), 255);
                 col[c] = std::min(
                     std::max(0,
                              (int)(255.0f * data[nChannels * (w * j + i) + c])),
@@ -165,9 +149,6 @@ bool FreeImage::SaveImageToFile(const std::string& filename, bool flipY) {
     FreeImage_Unload(dib);
     return r;
 }
-
-/////////////////////////////////////////////////////////////////////////////
-/////////////////////////////////////////////////////////////////////////////
 
 FreeImageB::FreeImageB() : w(0), h(0), nChannels(0), data(nullptr) {}
 
@@ -216,34 +197,27 @@ bool FreeImageB::LoadImageFromFile(const std::string& filename,
     FreeImage_Initialise();
     if (data != nullptr) delete[] data;
 
-    // image format
     FREE_IMAGE_FORMAT fif = FIF_UNKNOWN;
-    // pointer to the image, once loaded
     FIBITMAP* dib(0);
 
-    // check the file signature and deduce its format
     fif = FreeImage_GetFileType(filename.c_str(), 0);
     if (fif == FIF_UNKNOWN)
         fif = FreeImage_GetFIFFromFilename(filename.c_str());
     if (fif == FIF_UNKNOWN) return false;
 
-    // check that the plugin has reading capabilities and load the file
     if (FreeImage_FIFSupportsReading(fif))
         dib = FreeImage_Load(fif, filename.c_str());
     if (!dib) return false;
 
-    // Convert to RGBA float images
     {
         FIBITMAP* hOldImage = dib;
-        dib = FreeImage_ConvertToRGBAF(hOldImage);  // ==> 4 channels
+        dib = FreeImage_ConvertToRGBAF(hOldImage);  
         FreeImage_Unload(hOldImage);
     }
 
-    // get the image width and height
     w = FreeImage_GetWidth(dib);
     h = FreeImage_GetHeight(dib);
 
-    // rescale to fit width and height
     if (width != 0 && height != 0) {
         FIBITMAP* hOldImage = dib;
         dib = FreeImage_Rescale(hOldImage, width, height, FILTER_CATMULLROM);
@@ -252,17 +226,13 @@ bool FreeImageB::LoadImageFromFile(const std::string& filename,
         h = height;
     }
 
-    // retrieve the image data
     float* bitsF = (float*)FreeImage_GetBits(dib);
 
-    // if this somehow one of these failed (they shouldn't), return failure
     if ((bitsF == 0) || (w == 0) || (h == 0)) return false;
 
     nChannels = 4;
-    // copy image data
     data = new BYTE[nChannels * w * h];
 
-    // flip
     for (int y = 0; y < (int)h; ++y) {
         for (int x = 0; x < (int)w; ++x) {
             for (int c = 0; c < (int)nChannels; ++c) {
@@ -277,9 +247,7 @@ bool FreeImageB::LoadImageFromFile(const std::string& filename,
             }
         }
     }
-    // memcpy(data, bits, sizeof(BYTE) * nChannels * w * h);
 
-    // Free FreeImage's copy of the data
     FreeImage_Unload(dib);
 
     return true;
@@ -294,8 +262,6 @@ bool FreeImageB::SaveImageToFile(const std::string& filename, bool flipY) {
             unsigned char col[3] = {0, 0, 0};
 
             for (unsigned int c = 0; c < nChannels && c < 3; ++c) {
-                // col[c] = std::min(std::max(0, (int)(255.0f*data[nChannels *
-                // (w*j + i) + c])), 255);
                 col[c] = data[nChannels * (w * j + i) + c];
             }
 
@@ -313,9 +279,6 @@ bool FreeImageB::SaveImageToFile(const std::string& filename, bool flipY) {
     return r;
 }
 
-/////////////////////////////////////////////////////////////////////////////
-/////////////////////////////////////////////////////////////////////////////
-
 FreeImageU16F::FreeImageU16F() : w(0), h(0), nChannels(0), data(nullptr) {}
 
 FreeImageU16F::FreeImageU16F(const std::string& filename)
@@ -332,34 +295,27 @@ bool FreeImageU16F::LoadImageFromFile(const std::string& filename,
     FreeImage_Initialise();
     if (data != nullptr) delete[] data;
 
-    // image format
     FREE_IMAGE_FORMAT fif = FIF_UNKNOWN;
-    // pointer to the image, once loaded
     FIBITMAP* dib(0);
 
-    // check the file signature and deduce its format
     fif = FreeImage_GetFileType(filename.c_str(), 0);
     if (fif == FIF_UNKNOWN)
         fif = FreeImage_GetFIFFromFilename(filename.c_str());
     if (fif == FIF_UNKNOWN) return false;
 
-    // check that the plugin has reading capabilities and load the file
     if (FreeImage_FIFSupportsReading(fif))
         dib = FreeImage_Load(fif, filename.c_str());
     if (!dib) return false;
 
-    // Convert to grey float images
     {
         FIBITMAP* hOldImage = dib;
-        dib = FreeImage_ConvertToFloat(hOldImage);  // ==> 1 channel
+        dib = FreeImage_ConvertToFloat(hOldImage); 
         FreeImage_Unload(hOldImage);
     }
 
-    // get the image width and height
     w = FreeImage_GetWidth(dib);
     h = FreeImage_GetHeight(dib);
 
-    // rescale to fit width and height
     if (width != 0 && height != 0) {
         FIBITMAP* hOldImage = dib;
         dib = FreeImage_Rescale(hOldImage, width, height, FILTER_CATMULLROM);
@@ -368,17 +324,13 @@ bool FreeImageU16F::LoadImageFromFile(const std::string& filename,
         h = height;
     }
 
-    // retrieve the image data
     float* bitsF = (float*)FreeImage_GetBits(dib);
 
-    // if this somehow one of these failed (they shouldn't), return failure
     if ((bitsF == 0) || (w == 0) || (h == 0)) return false;
 
     nChannels = 1;
-    // copy image data
     data = new float[nChannels * w * h];
 
-    // flip
     for (int y = 0; y < (int)h; ++y) {
         for (int x = 0; x < (int)w; ++x) {
             for (int c = 0; c < (int)nChannels; ++c) {
@@ -389,7 +341,6 @@ bool FreeImageU16F::LoadImageFromFile(const std::string& filename,
         }
     }
 
-    // Free FreeImage's copy of the data
     FreeImage_Unload(dib);
 
     return true;

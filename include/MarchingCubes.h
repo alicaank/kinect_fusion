@@ -357,10 +357,8 @@ int Polygonise(MC_Gridcell grid, double isolevel, MC_Triangle* triangles) {
     if (grid.val[6] < isolevel) cubeindex |= 64;
     if (grid.val[7] < isolevel) cubeindex |= 128;
 
-    /* Cube is entirely in/out of the surface */
     if (edgeTable[cubeindex] == 0) return 0;
 
-    /* Find the vertices where the surface intersects the cube */
     if (edgeTable[cubeindex] & 1)
         vertlist[0] = VertexInterp(isolevel, grid.p[0], grid.p[1], grid.val[0],
                                    grid.val[1]);
@@ -398,7 +396,6 @@ int Polygonise(MC_Gridcell grid, double isolevel, MC_Triangle* triangles) {
         vertlist[11] = VertexInterp(isolevel, grid.p[3], grid.p[7], grid.val[3],
                                     grid.val[7]);
 
-    /* Create the triangle */
     ntriang = 0;
     for (int i = 0; triTable[cubeindex][i] != -1; i += 3) {
         triangles[ntriang].p[0] = vertlist[triTable[cubeindex][i]];
@@ -434,7 +431,6 @@ bool ProcessVolumeCell(Volume* vol, int x, int y, int z, double iso,
     tmp = vol->pos(x + 1, y + 1, z + 1);
     cell.p[7] = Vector3d(tmp[0], tmp[1], tmp[2]);
 
-    // cell corner values
     cell.val[0] = (double)vol->get(x + 1, y, z);
     cell.val[1] = (double)vol->get(x, y, z);
     cell.val[2] = (double)vol->get(x, y + 1, z);

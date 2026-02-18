@@ -17,54 +17,41 @@ class SimpleMesh {
      */
     SimpleMesh(VirtualSensor& sensor, const Matrix4f& cameraPose,
                float edgeThreshold = 0.01f) {
-        // Get ptr to the current depth frame.
-        // Depth is stored in row major (get dimensions via
-        // sensor.GetDepthImageWidth() / GetDepthImageHeight()).
+     
         float* depthMap = sensor.getDepth();
-        // Get ptr to the current color frame.
-        // Color is stored as RGBX in row major (4 byte values per pixel, get
-        // dimensions via sensor.GetColorImageWidth() / GetColorImageHeight()).
         BYTE* colorMap = sensor.getColorRGBX();
 
-        // Get depth intrinsics.
         Matrix3f depthIntrinsics = sensor.getDepthIntrinsics();
         float fovX = depthIntrinsics(0, 0);
         float fovY = depthIntrinsics(1, 1);
         float cX = depthIntrinsics(0, 2);
         float cY = depthIntrinsics(1, 2);
 
-        // Compute inverse depth extrinsics.
         Matrix4f depthExtrinsicsInv = sensor.getDepthExtrinsics().inverse();
 
-        // Compute inverse camera pose (mapping from camera CS to world CS).
         Matrix4f cameraPoseInverse = cameraPose.inverse();
 
-        // Compute vertices with back-projection.
         m_vertices.resize(sensor.getDepthImageWidth() *
                           sensor.getDepthImageHeight());
-        // For every pixel row.
         for (unsigned int v = 0; v < sensor.getDepthImageHeight(); ++v) {
-            // For every pixel in a row.
             for (unsigned int u = 0; u < sensor.getDepthImageWidth(); ++u) {
                 unsigned int idx =
-                    v * sensor.getDepthImageWidth() + u;  // linearized index
+                    v * sensor.getDepthImageWidth() + u; 
                 float depth = depthMap[idx];
                 if (depth == MINF) {
                     m_vertices[idx].position = Vector4f(MINF, MINF, MINF, MINF);
                     m_vertices[idx].color = Vector4uc(0, 0, 0, 0);
                 } else {
-                    // Back-projection and tranformation to world space.
                     m_vertices[idx].position =
                         cameraPoseInverse * depthExtrinsicsInv *
                         Vector4f((u - cX) / fovX * depth,
                                  (v - cY) / fovY * depth, depth, 1.0f);
 
-                    // Project position to color map.
                     Vector3f proj = sensor.getColorIntrinsics() *
                                     (sensor.getColorExtrinsics() * cameraPose *
                                      m_vertices[idx].position)
                                         .block<3, 1>(0, 0);
-                    proj /= proj.z();  // dehomogenization
+                    proj /= proj.z(); 
                     unsigned int uCol = (unsigned int)std::floor(proj.x());
                     unsigned int vCol = (unsigned int)std::floor(proj.y());
                     if (uCol >= sensor.getColorImageWidth())
@@ -72,11 +59,8 @@ class SimpleMesh {
                     if (vCol >= sensor.getColorImageHeight())
                         vCol = sensor.getColorImageHeight() - 1;
                     unsigned int idxCol = vCol * sensor.getColorImageWidth() +
-                                          uCol;  // linearized index color
-                                                 // unsigned int idxCol = idx;
-                                                 // // linearized index color
+                                          uCol;  
 
-                    // Write color to vertex.
                     m_vertices[idx].color = Vector4uc(
                         colorMap[4 * idxCol + 0], colorMap[4 * idxCol + 1],
                         colorMap[4 * idxCol + 2], colorMap[4 * idxCol + 3]);
@@ -84,7 +68,6 @@ class SimpleMesh {
             }
         }
 
-        // Compute triangles (faces).
         m_triangles.reserve((sensor.getDepthImageHeight() - 1) *
                             (sensor.getDepthImageWidth() - 1) * 2);
         for (unsigned int i = 0; i < sensor.getDepthImageHeight() - 1; i++) {
@@ -165,7 +148,6 @@ class SimpleMesh {
     }
 
     bool loadMesh(const std::string& filename) {
-        // Read off file (Important: Only .off files are supported).
         m_vertices.clear();
         m_triangles.clear();
 
@@ -175,11 +157,9 @@ class SimpleMesh {
             return false;
         }
 
-        // First line should say 'COFF'.
         char string1[5];
         file >> string1;
 
-        // Read header.
         unsigned int numV = 0;
         unsigned int numP = 0;
         unsigned int numE = 0;
@@ -188,14 +168,11 @@ class SimpleMesh {
         m_vertices.reserve(numV);
         m_triangles.reserve(numP);
 
-        // Read vertices.
         if (std::string(string1).compare("COFF") == 0) {
-            // We have color information.
             for (unsigned int i = 0; i < numV; i++) {
                 Vertex v;
                 file >> v.position.x() >> v.position.y() >> v.position.z();
                 v.position.w() = 1.f;
-                // Colors are stored as integers. We need to convert them.
                 Vector4i colorInt;
                 file >> colorInt.x() >> colorInt.y() >> colorInt.z() >>
                     colorInt.w();
@@ -205,7 +182,6 @@ class SimpleMesh {
                 m_vertices.push_back(v);
             }
         } else if (std::string(string1).compare("OFF") == 0) {
-            // We only have vertex information.
             for (unsigned int i = 0; i < numV; i++) {
                 Vertex v;
                 file >> v.position.x() >> v.position.y() >> v.position.z();
@@ -221,7 +197,6 @@ class SimpleMesh {
             return false;
         }
 
-        // Read faces (i.e. triangles).
         for (unsigned int i = 0; i < numP; i++) {
             unsigned int num_vs;
             file >> num_vs;
@@ -236,16 +211,13 @@ class SimpleMesh {
     }
 
     bool writeMesh(const std::string& filename) {
-        // Write off file.
         std::ofstream outFile(filename);
         if (!outFile.is_open()) return false;
 
-        // Write header.
         outFile << "COFF" << std::endl;
         outFile << m_vertices.size() << " " << m_triangles.size() << " 0"
                 << std::endl;
 
-        // Save vertices.
         for (unsigned int i = 0; i < m_vertices.size(); i++) {
             const auto& vertex = m_vertices[i];
             if (vertex.position.allFinite())
@@ -258,13 +230,11 @@ class SimpleMesh {
                 outFile << "0.0 0.0 0.0 0 0 0 0" << std::endl;
         }
 
-        // Save faces.
         for (unsigned int i = 0; i < m_triangles.size(); i++) {
             outFile << "3 " << m_triangles[i].idx0 << " " << m_triangles[i].idx1
                     << " " << m_triangles[i].idx2 << std::endl;
         }
 
-        // Close file.
         outFile.close();
 
         return true;
@@ -295,7 +265,6 @@ class SimpleMesh {
         const unsigned nTriangles2 = triangles2.size();
         joinedTriangles.reserve(nVertices1 + nVertices2);
 
-        // Add all vertices (we need to transform vertices of mesh 1).
         for (int i = 0; i < nVertices1; ++i) {
             const auto& v1 = vertices1[i];
             Vertex v;
@@ -306,8 +275,6 @@ class SimpleMesh {
         for (int i = 0; i < nVertices2; ++i)
             joinedVertices.push_back(vertices2[i]);
 
-        // Add all faces (the indices of the second mesh need to be added an
-        // offset).
         for (int i = 0; i < nTriangles1; ++i)
             joinedTriangles.push_back(triangles1[i]);
         for (int i = 0; i < nTriangles2; ++i) {
@@ -329,7 +296,6 @@ class SimpleMesh {
         Vector4f centerHomogenous =
             Vector4f{center.x(), center.y(), center.z(), 1.f};
 
-        // These are precomputed values for sphere aproximation.
         const std::vector<double> vertexComponents = {
             -0.525731, 0,         0.850651,  0.525731,  0,         0.850651,
             -0.525731, 0,         -0.850651, 0.525731,  0,         -0.850651,
@@ -343,7 +309,6 @@ class SimpleMesh {
             7, 10, 3,  7, 6, 10, 7, 11, 6, 11, 0, 6, 0, 1, 6,
             6, 1,  10, 9, 0, 11, 9, 11, 2, 9,  2, 5, 7, 2, 11};
 
-        // Add vertices.
         for (int i = 0; i < 12; ++i) {
             Vertex v;
             v.position =
@@ -355,7 +320,6 @@ class SimpleMesh {
             mesh.addVertex(v);
         }
 
-        // Add faces.
         for (int i = 0; i < 20; ++i) {
             mesh.addFace(faceIndices[3 * i + 0], faceIndices[3 * i + 1],
                          faceIndices[3 * i + 2]);
@@ -364,15 +328,12 @@ class SimpleMesh {
         return mesh;
     }
 
-    /**
-     * Generates a camera object with a given pose.
-     */
+
     static SimpleMesh camera(const Matrix4f& cameraPose, float scale = 1.f,
                              Vector4uc color = {255, 0, 0, 255}) {
         SimpleMesh mesh;
         Matrix4f cameraToWorld = cameraPose.inverse();
 
-        // These are precomputed values for sphere aproximation.
         std::vector<double> vertexComponents = {
             25,       25,        0,        -50,       50,        100,
             49.99986, 49.9922,   99.99993, -24.99998, 25.00426,  0.005185,
@@ -382,7 +343,6 @@ class SimpleMesh {
             1, 2, 3, 2, 0, 3, 2, 5, 4, 4, 0, 2, 5, 6, 7, 7, 4, 5,
             6, 1, 7, 1, 3, 7, 3, 0, 4, 7, 3, 4, 5, 2, 1, 5, 1, 6};
 
-        // Add vertices.
         for (int i = 0; i < 8; ++i) {
             Vertex v;
             v.position =
@@ -394,7 +354,6 @@ class SimpleMesh {
             mesh.addVertex(v);
         }
 
-        // Add faces.
         for (int i = 0; i < 12; ++i) {
             mesh.addFace(faceIndices[3 * i + 0], faceIndices[3 * i + 1],
                          faceIndices[3 * i + 2]);
@@ -472,8 +431,6 @@ class SimpleMesh {
             return Matrix3f::Identity();
         }
 
-        // Convert the rotation from SO3 to matrix notation.
-        // First we create a skew symetric matrix from the axis vector.
         Matrix3f skewSymetricMatrix;
         skewSymetricMatrix.setIdentity();
         skewSymetricMatrix(0, 0) = 0;
@@ -486,7 +443,6 @@ class SimpleMesh {
         skewSymetricMatrix(2, 1) = axis.x();
         skewSymetricMatrix(2, 2) = 0;
 
-        // We compute a rotation matrix using Rodrigues formula.
         Matrix3f rotation =
             Matrix3f::Identity() + sinf(angle) * skewSymetricMatrix +
             (1 - cos(angle)) * skewSymetricMatrix * skewSymetricMatrix;

@@ -1,40 +1,39 @@
 #pragma once
 
 #ifndef VERBOSE
-// #define VERBOSE(msg) {std::cout << msg << std::endl;}
 #define VERBOSE(msg)
 #endif
 
 #ifndef ASSERT
-#define ASSERT(a)                                                     \
-    {                                                                 \
-        if (!a) {                                                     \
-            std::cerr << "Error:\nFile: " << __FILE__                 \
-                      << "\nLine: " << __LINE__                       \
+#define ASSERT(a) \
+    { \
+        if (!a) { \
+            std::cerr << "Error:\nFile: " << __FILE__ \
+                      << "\nLine: " << __LINE__ \
                       << "\nFunction: " << __FUNCTION__ << std::endl; \
-            while (1)                                                 \
-                ;                                                     \
-        }                                                             \
+            while (1) \
+                ; \
+        } \
     }
 #endif
 
 #ifndef SAFE_DELETE
-#define SAFE_DELETE(ptr)      \
-    {                         \
+#define SAFE_DELETE(ptr) \
+    { \
         if (ptr != nullptr) { \
-            delete ptr;       \
-            ptr = nullptr;    \
-        }                     \
+            delete ptr; \
+            ptr = nullptr; \
+        } \
     }
 #endif
 
 #ifndef SAFE_DELETE_ARRAY
 #define SAFE_DELETE_ARRAY(ptr) \
-    {                          \
-        if (ptr != nullptr) {  \
-            delete[] ptr;      \
-            ptr = nullptr;     \
-        }                      \
+    { \
+        if (ptr != nullptr) { \
+            delete[] ptr; \
+            ptr = nullptr; \
+        } \
     }
 #endif
 

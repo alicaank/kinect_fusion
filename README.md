@@ -2,25 +2,6 @@
 
 A real-time 3D reconstruction system implementing the [KinectFusion](https://www.microsoft.com/en-us/research/wp-content/uploads/2016/02/ismar2011.pdf) algorithm (Newcombe et al., ISMAR 2011) with CUDA acceleration and a live Dear ImGui visualization dashboard.
 
-```mermaid
-graph LR
-    A["Depth Frame"] --> B["1. Surface<br/>Measurement"]
-    B --> C["2. Pose Estimation<br/>(ICP)"]
-    C --> D["3. TSDF<br/>Integration"]
-    D --> E["4. Raycasting"]
-    E -->|"Model Prediction"| C
-    D --> F["TSDF Volume"]
-    F --> E
-    F --> G["Marching Cubes<br/>→ Mesh Export"]
-
-    style A fill:#4a9eff,stroke:#2a7edd,color:white
-    style B fill:#34a853,stroke:#1e8e3e,color:white
-    style C fill:#fbbc04,stroke:#e8a000,color:black
-    style D fill:#ea4335,stroke:#c5221f,color:white
-    style E fill:#9334e6,stroke:#7627bb,color:white
-    style F fill:#555,stroke:#333,color:white
-    style G fill:#555,stroke:#333,color:white
-```
 
 ## Algorithm Overview
 
@@ -196,55 +177,14 @@ The output trajectory can be evaluated against the ground truth using the [TUM e
 python evaluate_ate.py groundtruth.txt mesh_estimated_trajectory.txt --plot ate.png
 ```
 
-## Project Structure
-
-```
-kinect_fusion/
-├── CMakeLists.txt                   # Build system (CUDA + C++)
-├── build.sh                         # One-command build script
-├── README.md
-├── scripts/
-│   ├── install_dependencies.sh      # Install all system packages
-│   └── download_dataset.sh          # Download TUM RGB-D dataset
-├── include/
-│   ├── KinectFusionConfig.cuh       # GPU config, data structures, device helpers
-│   ├── PoseEstimation.h             # Coarse-to-fine ICP host logic
-│   ├── TSDFVolume.h                 # CPU-side TSDF + Marching Cubes export
-│   ├── VirtualSensor.h              # TUM RGB-D dataset reader
-│   ├── gui.h                        # Dear ImGui dashboard interface
-│   ├── MarchingCubes.h              # Marching Cubes lookup tables + algorithm
-│   ├── SimpleMesh.h                 # Triangle mesh container + OFF export
-│   └── ...                          # Eigen wrappers, FreeImage helpers, etc.
-├── src/
-│   ├── main.cpp                     # Application entry point + main loop
-│   ├── gui.cpp                      # ImGui + OpenGL rendering
-│   ├── TSDFVolume.cpp               # TSDF download + Marching Cubes integration
-│   ├── FreeImageHelper.cpp          # Image loading utilities
-│   ├── Volume.cpp                   # CPU volume helpers
-│   └── cuda/
-│       ├── surface_measurement.cu   # Bilateral filter + depth pyramid + vertex/normal maps
-│       ├── pose_estimation.cu       # ICP kernel: projective association + 6x6 system
-│       ├── tsdf_integration.cu      # TSDF update kernel
-│       └── raycasting.cu            # TSDF raycast + model pyramid generation
-└── thirdparty/
-    └── imgui/                       # Dear ImGui (git submodule)
-```
-
-## Performance
-
-Tested on NVIDIA GeForce RTX 2060 with TUM freiburg1_xyz (798 frames, 640x480):
-
-| Metric | Value |
-|--------|-------|
-| Tracking failures | 0 / 798 frames |
-| ATE RMSE | 1.75 cm |
-| ATE Max | 5.08 cm |
 
 ## References
 
 - R. A. Newcombe et al., ["KinectFusion: Real-Time Dense Surface Mapping and Tracking"](https://www.microsoft.com/en-us/research/wp-content/uploads/2016/02/ismar2011.pdf), ISMAR 2011
-- B. Curless and M. Levoy, "A Volumetric Method for Building Complex Models from Range Images", SIGGRAPH 1996
-- W. E. Lorensen and H. E. Cline, "Marching Cubes: A High Resolution 3D Surface Construction Algorithm", SIGGRAPH 1987
+
+## Acknowledgements
+
+This project was inspired by and builds upon ideas from [KinectFusionLib](https://github.com/chrdiller/KinectFusionLib) by Christian Diller. We thank the authors for making their implementation publicly available as a reference for the community.
 
 ## License
 

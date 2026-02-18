@@ -1,6 +1,5 @@
 #include "Volume.h"
 
-//! Initializes an empty volume dataset.
 Volume::Volume(Vector3d min_, Vector3d max_, uint dx_, uint dy_, uint dz_,
                uint dim) {
     min = min_;
@@ -19,7 +18,6 @@ Volume::Volume(Vector3d min_, Vector3d max_, uint dx_, uint dy_, uint dz_,
 
 Volume::~Volume() { delete[] vol; };
 
-//! Computes spacing in x,y,z-directions.
 void Volume::compute_ddx_dddx() {
     ddx = 1.0f / (dx - 1);
     ddy = 1.0f / (dy - 1);
@@ -37,26 +35,21 @@ void Volume::compute_ddx_dddx() {
     diag = max - min;
 }
 
-//! Zeros out the memory
 void Volume::zeroOutMemory() {
     for (uint i1 = 0; i1 < dx * dy * dz; i1++) vol[i1] = double(0);
 }
 
-//! Returns the Data.
 double* Volume::getData() { return vol; };
 
-//! Sets all entries in the volume to '0'
 void Volume::clean() {
     for (uint i1 = 0; i1 < dx * dy * dz; i1++) vol[i1] = double(0.0);
 }
 
-//! Sets minimum extension
 void Volume::SetMin(Vector3d min_) {
     min = min_;
     diag = max - min;
 }
 
-//! Sets maximum extension
 void Volume::SetMax(Vector3d max_) {
     max = max_;
     diag = max - min;

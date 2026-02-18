@@ -22,7 +22,7 @@ void bilateralFilterKernel(const float* __restrict__ src,
         return;
     }
 
-    const int radius = 2;  // 5x5 kernel
+    const int radius = 2; 
     const float inv_sigma_s2 = -0.5f / (sigma_spatial * sigma_spatial);
     const float inv_sigma_d2 = -0.5f / (sigma_depth * sigma_depth);
 
@@ -63,11 +63,9 @@ void pyrDownDepthKernel(const float* __restrict__ src,
     const int y = blockIdx.y * blockDim.y + threadIdx.y;
     if (x >= dstWidth || y >= dstHeight) return;
 
-    // 5x5 Gaussian kernel centered on (2*x, 2*y) in source
     const int cx = 2 * x;
     const int cy = 2 * y;
 
-    // Gaussian weights for 5x5 kernel (separable: 1/16 * [1,4,6,4,1])
     const float kernel[5] = {1.0f/16.0f, 4.0f/16.0f, 6.0f/16.0f, 4.0f/16.0f, 1.0f/16.0f};
 
     float sum = 0.0f;
@@ -120,7 +118,6 @@ void computeVertexMapKernel(const float* __restrict__ depth,
         return;
     }
 
-    // Pinhole back-projection
     vertex_map[idx] = make_float3(
         (x - cx) / fx * d,
         (y - cy) / fy * d,
@@ -197,7 +194,6 @@ void pyrDownFloat3Kernel(const float3* __restrict__ src,
 
 void surfaceMeasurement(GpuFrame& frame, const float* d_raw_depth,
                         const CameraParameters& cam) {
-    // Level 0: bilateral filter on raw depth
     CameraParameters cam0 = cam.level(0);
     dim3 block(BLOCK_SIZE_X, BLOCK_SIZE_Y);
     dim3 grid0((cam0.width + block.x - 1) / block.x,
@@ -211,7 +207,6 @@ void surfaceMeasurement(GpuFrame& frame, const float* d_raw_depth,
     );
     CUDA_CHECK(cudaGetLastError());
 
-    // Build vertex and normal maps for level 0
     computeVertexMapKernel<<<grid0, block>>>(
         frame.depth[0], frame.vertex_map[0],
         cam0.width, cam0.height,
@@ -225,7 +220,6 @@ void surfaceMeasurement(GpuFrame& frame, const float* d_raw_depth,
     );
     CUDA_CHECK(cudaGetLastError());
 
-    // Build pyramid: levels 1 and 2
     for (int l = 1; l < NUM_LEVELS; l++) {
         CameraParameters cam_prev = cam.level(l - 1);
         CameraParameters cam_l = cam.level(l);
@@ -233,7 +227,6 @@ void surfaceMeasurement(GpuFrame& frame, const float* d_raw_depth,
         dim3 grid_l((cam_l.width + block.x - 1) / block.x,
                     (cam_l.height + block.y - 1) / block.y);
 
-        // Downsample depth
         pyrDownDepthKernel<<<grid_l, block>>>(
             frame.depth[l - 1], frame.depth[l],
             cam_prev.width, cam_prev.height,
@@ -241,7 +234,6 @@ void surfaceMeasurement(GpuFrame& frame, const float* d_raw_depth,
         );
         CUDA_CHECK(cudaGetLastError());
 
-        // Compute vertex map at this level
         computeVertexMapKernel<<<grid_l, block>>>(
             frame.depth[l], frame.vertex_map[l],
             cam_l.width, cam_l.height,
@@ -249,7 +241,6 @@ void surfaceMeasurement(GpuFrame& frame, const float* d_raw_depth,
         );
         CUDA_CHECK(cudaGetLastError());
 
-        // Compute normal map at this level
         computeNormalMapKernel<<<grid_l, block>>>(
             frame.vertex_map[l], frame.normal_map[l],
             cam_l.width, cam_l.height

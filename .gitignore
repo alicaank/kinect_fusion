@@ -3,7 +3,6 @@ build/
 cmake-build-*/
 
 # IDE
-.idea/
 .vscode/
 *.swp
 *~
@@ -22,7 +21,3 @@ out/
 
 # Dataset (download separately)
 Data/
-
-# OS
-.DS_Store
-Thumbs.db
